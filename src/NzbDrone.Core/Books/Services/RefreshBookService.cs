@@ -33,7 +33,6 @@ namespace NzbDrone.Core.Books
         private readonly IRootFolderService _rootFolderService;
         private readonly IAddAuthorService _addAuthorService;
         private readonly IEditionService _editionService;
-        private readonly IProvideAuthorInfo _authorInfo;
         private readonly IProvideBookInfo _bookInfo;
         private readonly IRefreshEditionService _refreshEditionService;
         private readonly IMediaFileService _mediaFileService;
@@ -49,7 +48,6 @@ namespace NzbDrone.Core.Books
                                   IAddAuthorService addAuthorService,
                                   IEditionService editionService,
                                   IAuthorMetadataService authorMetadataService,
-                                  IProvideAuthorInfo authorInfo,
                                   IProvideBookInfo bookInfo,
                                   IRefreshEditionService refreshEditionService,
                                   IMediaFileService mediaFileService,
@@ -65,7 +63,6 @@ namespace NzbDrone.Core.Books
             _rootFolderService = rootFolderService;
             _addAuthorService = addAuthorService;
             _editionService = editionService;
-            _authorInfo = authorInfo;
             _bookInfo = bookInfo;
             _refreshEditionService = refreshEditionService;
             _mediaFileService = mediaFileService;
@@ -81,15 +78,27 @@ namespace NzbDrone.Core.Books
             try
             {
                 var tuple = _bookInfo.GetBookInfo(book.ForeignBookId);
-                var author = _authorInfo.GetAuthorInfo(tuple.Item1);
+                var localMetadata = book.AuthorMetadata?.Value;
+
+                // A work can list several authors (or a different duplicate authority).
+                // Never overwrite an existing author's identity or move a local book
+                // just because the provider selected another primary author.
+                if (localMetadata == null ||
+                    !tuple.Item3.Any(a => a.ForeignAuthorId == localMetadata.ForeignAuthorId))
+                {
+                    _logger.Warn("Author identity mismatch for {0}; preserving its local metadata", book);
+                    return null;
+                }
+
+                var author = new Author
+                {
+                    Metadata = localMetadata,
+                    Books = new List<Book> { tuple.Item2 }
+                };
                 var newbook = tuple.Item2;
-
                 newbook.Author = author;
-                newbook.AuthorMetadata = author.Metadata.Value;
+                newbook.AuthorMetadata = localMetadata;
                 newbook.AuthorMetadataId = book.AuthorMetadataId;
-                newbook.AuthorMetadata.Value.Id = book.AuthorMetadataId;
-
-                author.Books = new List<Book> { newbook };
                 return author;
             }
             catch (BookNotFoundException)
@@ -104,14 +113,11 @@ namespace NzbDrone.Core.Books
         {
             var result = new RemoteData();
 
-            var book = remote.SingleOrDefault(x => x.ForeignBookId == local.ForeignBookId);
+            var book = remote?.SingleOrDefault(x => x.ForeignBookId == local.ForeignBookId);
 
-            if (book == null && ShouldDelete(local))
-            {
-                return result;
-            }
-
-            if (book == null)
+            // Author work listings contain discovery summaries with stub editions.
+            // Hydrate them before touching existing edition metadata or associations.
+            if (book == null || book.IsPartialMetadata)
             {
                 data = GetSkyhookData(local);
                 book = data?.Books?.Value?.SingleOrDefault(x => x.ForeignBookId == local.ForeignBookId);
@@ -156,9 +162,9 @@ namespace NzbDrone.Core.Books
 
         protected override bool ShouldDelete(Book local)
         {
-            // not manually added and has no files
-            return local.AddOptions.AddType != BookAddType.Manual &&
-                !_mediaFileService.GetFilesByBook(local.Id).Any();
+            // Missing provider data (including unmigrated/custom IDs) is not a
+            // deletion instruction, even for automatic entries without files.
+            return false;
         }
 
         protected override void LogProgress(Book local)
@@ -272,6 +278,14 @@ namespace NzbDrone.Core.Books
             remote.UseDbFieldsFrom(local);
         }
 
+        protected override void ProcessChildren(Book entity, SortedChildren children)
+        {
+            // Open Library cannot enumerate every legacy/audiobook edition.
+            // Keep local IDs and BookFile references, including the monitored edition.
+            children.UpToDate.AddRange(children.Deleted);
+            children.Deleted.Clear();
+        }
+
         protected override void AddChildren(List<Edition> children)
         {
             // hack - add the chilren in refresh children so we can control monitored status
@@ -358,7 +372,7 @@ namespace NzbDrone.Core.Books
         {
             var data = GetSkyhookData(book);
 
-            return RefreshBookInfo(book, data.Books, data, false);
+            return data != null && RefreshBookInfo(book, data.Books, data, false);
         }
 
         public void Execute(BulkRefreshBookCommand message)

@@ -416,18 +416,18 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary.Resources
     public class OpenLibraryAuthorWorksResponse
     {
         [JsonPropertyName("size")]
-        public int Size { get; set; }
+        public int? Size { get; set; }
 
         [JsonPropertyName("entries")]
-        public List<OpenLibraryWorkResource> Entries { get; set; } = new ();
+        public List<OpenLibraryWorkResource> Entries { get; set; }
     }
 
     public class OpenLibraryEditionsResponse
     {
         [JsonPropertyName("size")]
-        public int Size { get; set; }
+        public int? Size { get; set; }
 
         [JsonPropertyName("entries")]
-        public List<OpenLibraryEditionResource> Entries { get; set; } = new ();
+        public List<OpenLibraryEditionResource> Entries { get; set; }
     }
 }

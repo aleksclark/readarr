@@ -45,6 +45,12 @@ namespace NzbDrone.Core.Books
         [MemberwiseEqualityIgnore]
         public AddBookOptions AddOptions { get; set; }
 
+        // Provider discovery summaries are not authoritative edition/book detail.
+        // Transient only: never persisted or used for entity equality.
+        [MemberwiseEqualityIgnore]
+        [JsonIgnore]
+        public bool IsPartialMetadata { get; set; }
+
         // These are dynamically queried from other tables
         [MemberwiseEqualityIgnore]
         public LazyLoaded<AuthorMetadata> AuthorMetadata { get; set; }
