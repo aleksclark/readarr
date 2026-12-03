@@ -6,13 +6,25 @@ on:
     paths:
       - "src/NzbDrone.Core/MetadataSource/**"
       - "src/NzbDrone.Core/Books/**"
+      - "src/NzbDrone.Core/Http/**"
+      - "src/NzbDrone.Core/Datastore/TableMapping.cs"
       - "src/NzbDrone.Core.Test/MetadataSource/**"
+      - "src/NzbDrone.Core.Test/MusicTests/Refresh*"
+      - "src/NzbDrone.Core.Test/Http/**"
+      - "src/NzbDrone.Core.Test/Framework/DbTest.cs"
+      - ".github/workflows/metadata-tests.yml"
   pull_request:
     branches: [develop]
     paths:
       - "src/NzbDrone.Core/MetadataSource/**"
       - "src/NzbDrone.Core/Books/**"
+      - "src/NzbDrone.Core/Http/**"
+      - "src/NzbDrone.Core/Datastore/TableMapping.cs"
       - "src/NzbDrone.Core.Test/MetadataSource/**"
+      - "src/NzbDrone.Core.Test/MusicTests/Refresh*"
+      - "src/NzbDrone.Core.Test/Http/**"
+      - "src/NzbDrone.Core.Test/Framework/DbTest.cs"
+      - ".github/workflows/metadata-tests.yml"
 
 env:
   DOTNET_VERSION: "10.0.x"
@@ -47,7 +59,7 @@ jobs:
           dotnet test src/NzbDrone.Core.Test/Readarr.Core.Test.csproj
           --no-build
           -c Release
-          --filter "FullyQualifiedName~MetadataSource|FullyQualifiedName~Books.Services"
+          --filter "FullyQualifiedName~MetadataSource|FullyQualifiedName~Books.Services|FullyQualifiedName~MusicTests.Refresh|FullyQualifiedName~CachedHttpResponseRepositoryFixture"
           --logger "trx;LogFileName=metadata-tests.trx"
           --results-directory ./TestResults
 

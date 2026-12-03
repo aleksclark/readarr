@@ -113,7 +113,9 @@ namespace NzbDrone.Core.Books
 
         protected override bool ShouldDelete(Author local)
         {
-            return !_mediaFileService.GetFilesByAuthor(local.Id).Any();
+            // Provider absence is not authority to remove local/custom authors.
+            // Explicit user deletion remains available through AuthorService.
+            return false;
         }
 
         protected override void LogProgress(Author local)
@@ -269,6 +271,11 @@ namespace NzbDrone.Core.Books
 
         protected override void ProcessChildren(Author entity, SortedChildren children)
         {
+            // Missing, filtered, or still-legacy works remain in the local library.
+            // Do not announce them as deleted in BookInfoRefreshedEvent either.
+            children.UpToDate.AddRange(children.Deleted);
+            children.Deleted.Clear();
+
             foreach (var book in children.Added)
             {
                 book.Monitored = _monitorNewBookService.ShouldMonitorNewBook(book, children.UpToDate, entity.MonitorNewItems);

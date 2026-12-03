@@ -11,6 +11,7 @@ using NzbDrone.Core.History;
 using NzbDrone.Core.ImportLists.Exclusions;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MetadataSource;
+using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Profiles.Metadata;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
@@ -179,7 +180,7 @@ namespace NzbDrone.Core.Test.MusicTests
         }
 
         [Test]
-        public void should_log_error_and_delete_if_musicbrainz_id_not_found_and_author_has_no_files()
+        public void should_preserve_missing_author_even_without_files()
         {
             Mocker.GetMock<IAuthorService>()
                 .Setup(x => x.DeleteAuthor(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()));
@@ -190,10 +191,9 @@ namespace NzbDrone.Core.Test.MusicTests
                 .Verify(v => v.UpdateAuthor(It.IsAny<Author>()), Times.Never());
 
             Mocker.GetMock<IAuthorService>()
-                .Verify(v => v.DeleteAuthor(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Once());
+                .Verify(v => v.DeleteAuthor(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
 
-            ExceptionVerification.ExpectedErrors(1);
-            ExceptionVerification.ExpectedWarns(1);
+            ExceptionVerification.ExpectedErrors(2);
         }
 
         [Test]
@@ -211,6 +211,26 @@ namespace NzbDrone.Core.Test.MusicTests
                 .Verify(v => v.DeleteAuthor(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never());
 
             ExceptionVerification.ExpectedErrors(2);
+        }
+
+        [Test]
+        public void should_not_announce_unmatched_local_books_as_deleted()
+        {
+            _remoteBooks.Clear();
+            var remote = _author.JsonClone();
+            remote.Metadata = _author.Metadata.Value.JsonClone();
+            remote.Books = _remoteBooks;
+            GivenNewAuthorInfo(remote);
+            GivenBooksForRefresh(_books);
+            AllowAuthorUpdate();
+
+            Subject.Execute(new RefreshAuthorCommand(_author.Id));
+
+            Mocker.GetMock<IRefreshBookService>()
+                .Verify(x => x.RefreshBookInfo(It.Is<List<Book>>(b => b.Count == 2), _remoteBooks,
+                    It.IsAny<Author>(), true, It.IsAny<bool>(), null), Times.Once());
+            Mocker.GetMock<IEventAggregator>()
+                .Verify(x => x.PublishEvent(It.Is<BookInfoRefreshedEvent>(e => e.Removed.Count == 0)), Times.Once());
         }
 
         [Test]

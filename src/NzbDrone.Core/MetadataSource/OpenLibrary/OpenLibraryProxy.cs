@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NLog;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
@@ -72,6 +73,11 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
 
         public OpenLibraryWorkResource GetWork(string workId)
         {
+            if (!IsOpenLibraryId(workId, "W"))
+            {
+                return null;
+            }
+
             _logger.Debug("Getting Work: {0}", workId);
 
             var httpRequest = _requestBuilder.Create()
@@ -83,6 +89,11 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
 
         public OpenLibraryAuthorResource GetAuthor(string authorId)
         {
+            if (!IsOpenLibraryId(authorId, "A"))
+            {
+                return null;
+            }
+
             _logger.Debug("Getting Author: {0}", authorId);
 
             var httpRequest = _requestBuilder.Create()
@@ -94,34 +105,123 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
 
         public List<OpenLibraryWorkResource> GetAuthorWorks(string authorId, int limit = 50)
         {
-            _logger.Debug("Getting works for author: {0}", authorId);
+            if (!IsOpenLibraryId(authorId, "A"))
+            {
+                throw new AuthorNotFoundException(authorId);
+            }
 
-            var httpRequest = new HttpRequestBuilder(BaseUrl + $"/authors/{authorId}/works.json")
-                .AddQueryParam("limit", limit)
-                .SetHeader("User-Agent", "Readarr/1.0 (https://github.com/aleksclark/readarr)")
-                .SetHeader("Accept", "application/json")
-                .Build();
-
-            var response = ExecuteRequest<OpenLibraryAuthorWorksResponse>(httpRequest, TimeSpan.FromDays(1));
-            return response?.Entries ?? new List<OpenLibraryWorkResource>();
+            _logger.Debug("Getting all works for author: {0}", authorId);
+            return GetAllPages<OpenLibraryAuthorWorksResponse, OpenLibraryWorkResource>(
+                $"authors/{authorId}/works.json", limit, r => r.Entries, r => r.Size, e => e.WorkId);
         }
 
         public List<OpenLibraryEditionResource> GetWorkEditions(string workId, int limit = 50)
         {
-            _logger.Debug("Getting editions for work: {0}", workId);
+            if (!IsOpenLibraryId(workId, "W"))
+            {
+                throw new BookNotFoundException(workId);
+            }
 
-            var httpRequest = new HttpRequestBuilder(BaseUrl + $"/works/{workId}/editions.json")
-                .AddQueryParam("limit", limit)
-                .SetHeader("User-Agent", "Readarr/1.0 (https://github.com/aleksclark/readarr)")
-                .SetHeader("Accept", "application/json")
-                .Build();
+            _logger.Debug("Getting all editions for work: {0}", workId);
+            return GetAllPages<OpenLibraryEditionsResponse, OpenLibraryEditionResource>(
+                $"works/{workId}/editions.json", limit, r => r.Entries, r => r.Size, e => e.EditionId);
+        }
 
-            var response = ExecuteRequest<OpenLibraryEditionsResponse>(httpRequest, TimeSpan.FromDays(1));
-            return response?.Entries ?? new List<OpenLibraryEditionResource>();
+        private List<TEntry> GetAllPages<TResponse, TEntry>(string route, int pageSize,
+            Func<TResponse, List<TEntry>> getEntries, Func<TResponse, int?> getSize, Func<TEntry, string> getId)
+            where TResponse : class
+            where TEntry : class
+        {
+            if (pageSize < 1 || pageSize > 1000)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageSize));
+            }
+
+            var entries = new Dictionary<string, TEntry>();
+            var offset = 0;
+
+            // Bound malformed endpoints which ignore offsets or continually change size.
+            // Incomplete pagination must fail the refresh, not return a truncated catalogue.
+            for (var page = 0; page < 1000; page++)
+            {
+                var request = _requestBuilder.Create()
+                    .SetSegment("route", route)
+                    .AddQueryParam("limit", pageSize)
+                    .AddQueryParam("offset", offset)
+                    .Build();
+                var response = ExecuteRequest<TResponse>(request, TimeSpan.FromDays(1));
+                if (response == null || getEntries(response) == null)
+                {
+                    throw new InvalidOperationException($"Incomplete Open Library page: {route} at {offset}");
+                }
+
+                var batch = getEntries(response);
+                var size = getSize(response);
+                if (!size.HasValue || size.Value < offset + batch.Count)
+                {
+                    throw new InvalidOperationException($"Invalid Open Library catalogue size: {route}");
+                }
+
+                var added = 0;
+                foreach (var entry in batch)
+                {
+                    if (entry == null || getId(entry).IsNullOrWhiteSpace())
+                    {
+                        throw new InvalidOperationException($"Invalid Open Library entry: {route} at {offset}");
+                    }
+
+                    if (entries.TryAdd(getId(entry), entry))
+                    {
+                        added++;
+                    }
+                }
+
+                offset += batch.Count;
+                if (batch.Count == 0)
+                {
+                    // Open Library often advertises a huge works size then returns an empty
+                    // page (e.g. Huxley OL19767A, 1077 works). Failing the whole author add
+                    // makes POST /api/v1/author unusable. Keep what we have.
+                    if (offset < size.Value)
+                    {
+                        _logger.Warn("Truncated Open Library catalogue {0} at {1}/{2}; returning {3} entries",
+                            route, offset, size.Value, entries.Count);
+                    }
+
+                    return entries.Values.ToList();
+                }
+
+                if (added == 0)
+                {
+                    throw new InvalidOperationException($"Repeated Open Library page: {route}");
+                }
+
+                if (offset >= size.Value)
+                {
+                    if (entries.Count != size.Value)
+                    {
+                        throw new InvalidOperationException($"Overlapping Open Library pages: {route}");
+                    }
+
+                    return entries.Values.ToList();
+                }
+            }
+
+            throw new InvalidOperationException($"Open Library pagination limit exceeded: {route}");
+        }
+
+        private static bool IsOpenLibraryId(string id, string suffix)
+        {
+            return Regex.IsMatch(id ?? string.Empty, @"\AOL[0-9]+" + suffix + @"\z");
         }
 
         public OpenLibraryEditionResource GetEdition(string editionId)
         {
+            if (!IsOpenLibraryId(editionId, "M"))
+            {
+                return null;
+            }
+
             _logger.Debug("Getting Edition: {0}", editionId);
 
             var httpRequest = _requestBuilder.Create()
@@ -170,7 +270,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
             List<OpenLibraryEditionResource> editions;
 
             // Detect Work IDs (OL...W pattern) vs Edition IDs (OL...M pattern)
-            if (foreignEditionId.StartsWith("OL") && foreignEditionId.EndsWith("W"))
+            if (IsOpenLibraryId(foreignEditionId, "W"))
             {
                 // This is already a Work ID — fetch directly
                 workKey = foreignEditionId;
@@ -199,7 +299,17 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                 }
 
                 work = GetWork(workKey);
+                if (work == null)
+                {
+                    throw new BookNotFoundException(foreignEditionId);
+                }
+
                 editions = GetWorkEditions(workKey);
+            }
+
+            if (work == null)
+            {
+                throw new BookNotFoundException(foreignEditionId);
             }
 
             var book = MapWork(work, editions);
@@ -221,7 +331,15 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                 }
             }
 
-            return new Tuple<string, Book, List<AuthorMetadata>>(workKey, book, authors);
+            var primaryAuthor = authors.FirstOrDefault();
+            if (primaryAuthor == null)
+            {
+                // No author identity is safer than assigning a work ID as an author ID.
+                throw new BookNotFoundException(foreignEditionId);
+            }
+
+            book.AuthorMetadata = primaryAuthor;
+            return Tuple.Create(primaryAuthor.ForeignAuthorId, book, authors);
         }
 
         public List<Author> SearchForNewAuthor(string title)
@@ -347,6 +465,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                     var book = new Book
                     {
                         ForeignBookId = work.WorkId,
+                        IsPartialMetadata = true,
                         TitleSlug = work.WorkId,
                         Title = work.Title,
                         CleanTitle = work.Title.CleanAuthorName(),

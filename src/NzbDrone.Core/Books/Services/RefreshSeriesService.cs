@@ -42,6 +42,12 @@ namespace NzbDrone.Core.Books
             };
         }
 
+        protected override bool ShouldDelete(Series local)
+        {
+            // Open Library does not provide a complete series catalogue.
+            return false;
+        }
+
         protected override bool IsMerge(Series local, Series remote)
         {
             return local.ForeignSeriesId != remote.ForeignSeriesId;
@@ -117,6 +123,12 @@ namespace NzbDrone.Core.Books
             remote.SeriesId = entity.Id;
         }
 
+        protected override void ProcessChildren(Series entity, SortedChildren children)
+        {
+            children.UpToDate.AddRange(children.Deleted);
+            children.Deleted.Clear();
+        }
+
         protected override void AddChildren(List<SeriesBookLink> children)
         {
             _linkService.InsertMany(children);
@@ -129,6 +141,12 @@ namespace NzbDrone.Core.Books
 
         public bool RefreshSeriesInfo(int authorMetadataId, List<Series> remoteSeries, Author remoteData, bool forceBookRefresh, bool forceUpdateFileTags, DateTime? lastUpdate)
         {
+            if (remoteSeries == null || remoteSeries.Count == 0)
+            {
+                _logger.Debug("No series metadata supplied; preserving existing series and links");
+                return false;
+            }
+
             var updated = false;
 
             var existingByAuthor = _seriesService.GetByAuthorMetadataId(authorMetadataId);
