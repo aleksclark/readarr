@@ -179,9 +179,13 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                 offset += batch.Count;
                 if (batch.Count == 0)
                 {
+                    // Open Library often advertises a huge works size then returns an empty
+                    // page (e.g. Huxley OL19767A, 1077 works). Failing the whole author add
+                    // makes POST /api/v1/author unusable. Keep what we have.
                     if (offset < size.Value)
                     {
-                        throw new InvalidOperationException($"Truncated Open Library catalogue: {route}");
+                        _logger.Warn("Truncated Open Library catalogue {0} at {1}/{2}; returning {3} entries",
+                            route, offset, size.Value, entries.Count);
                     }
 
                     return entries.Values.ToList();

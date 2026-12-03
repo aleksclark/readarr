@@ -92,12 +92,14 @@ namespace NzbDrone.Core.Test.MetadataSource.OpenLibrary
         }
 
         [Test]
-        public void should_not_return_a_truncated_catalogue_on_an_empty_later_page()
+        public void should_return_collected_works_when_a_later_page_is_empty()
         {
+            // Huxley OL19767A advertises 1077 works then returns an empty page.
+            // Throwing here made POST /api/v1/author unusable.
             Given("/authors/OL1A/works.json?limit=2&offset=0", new { size = 3, entries = new[] { Work("OL1W"), Work("OL2W") } });
             Given("/authors/OL1A/works.json?limit=2&offset=2", new { size = 3, entries = Array.Empty<object>() });
 
-            Assert.Throws<InvalidOperationException>(() => Subject.GetAuthorWorks("OL1A", 2));
+            Assert.That(Subject.GetAuthorWorks("OL1A", 2).Select(w => w.WorkId), Is.EqualTo(new[] { "OL1W", "OL2W" }));
         }
 
         [Test]
