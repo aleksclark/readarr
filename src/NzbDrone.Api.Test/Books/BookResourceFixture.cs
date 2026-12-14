@@ -8,13 +8,14 @@ using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Serializer;
-using NzbDrone.Core.AuthorStats;
 using NzbDrone.Core.Books;
-using NzbDrone.Core.MediaCover;
-using MediaCoverModel = NzbDrone.Core.MediaCover.MediaCover;
-using MediaCoverTypes = NzbDrone.Core.MediaCover.MediaCoverTypes;
-using NzbDrone.Test.Common;
 using Readarr.Api.V1.Books;
+using AuthorStatistics = NzbDrone.Core.AuthorStats.AuthorStatistics;
+using IAuthorStatisticsService = NzbDrone.Core.AuthorStats.IAuthorStatisticsService;
+using IMapCoversToLocal = NzbDrone.Core.MediaCover.IMapCoversToLocal;
+using MediaCoverModel = NzbDrone.Core.MediaCover.MediaCover;
+using MediaCoverService = NzbDrone.Core.MediaCover.MediaCoverService;
+using MediaCoverTypes = NzbDrone.Core.MediaCover.MediaCoverTypes;
 
 namespace Readarr.Api.Test.Books
 {
