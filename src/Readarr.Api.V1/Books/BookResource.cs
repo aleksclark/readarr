@@ -14,6 +14,7 @@ namespace Readarr.Api.V1.Books
     public class BookResource : RestResource
     {
         public string Title { get; set; }
+        public string WorkTitle { get; set; }
         public string AuthorTitle { get; set; }
         public string SeriesTitle { get; set; }
         public string Disambiguation { get; set; }
@@ -74,6 +75,7 @@ namespace Readarr.Api.V1.Books
                 PageCount = selectedEdition?.PageCount ?? 0,
                 Genres = model.Genres,
                 Title = title,
+                WorkTitle = model.Title,
                 AuthorTitle = authorTitle,
                 SeriesTitle = seriesTitle,
                 Disambiguation = selectedEdition?.Disambiguation,
