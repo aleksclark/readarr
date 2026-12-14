@@ -42,7 +42,9 @@ jobs:
             runner: windows-2022
             runtime: win-x64
           - os: macos
-            runner: macos-26
+            # The hosted ARM pool repeatedly timed out before assigning a runner.
+            # Keep the Apple Silicon publish target on a standard Intel macOS host.
+            runner: macos-26-intel
             runtime: osx-arm64
 
     steps:
@@ -125,7 +127,7 @@ jobs:
           - os: windows
             runner: windows-2022
           - os: macos
-            runner: macos-26
+            runner: macos-26-intel
 
     steps:
       - uses: actions/checkout@v4
