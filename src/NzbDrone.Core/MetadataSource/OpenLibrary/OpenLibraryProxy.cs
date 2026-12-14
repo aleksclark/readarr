@@ -127,8 +127,12 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                 $"works/{workId}/editions.json", limit, r => r.Entries, r => r.Size, e => e.EditionId);
         }
 
-        private List<TEntry> GetAllPages<TResponse, TEntry>(string route, int pageSize,
-            Func<TResponse, List<TEntry>> getEntries, Func<TResponse, int?> getSize, Func<TEntry, string> getId)
+        private List<TEntry> GetAllPages<TResponse, TEntry>(
+            string route,
+            int pageSize,
+            Func<TResponse, List<TEntry>> getEntries,
+            Func<TResponse, int?> getSize,
+            Func<TEntry, string> getId)
             where TResponse : class
             where TEntry : class
         {
@@ -184,8 +188,12 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                     // makes POST /api/v1/author unusable. Keep what we have.
                     if (offset < size.Value)
                     {
-                        _logger.Warn("Truncated Open Library catalogue {0} at {1}/{2}; returning {3} entries",
-                            route, offset, size.Value, entries.Count);
+                        _logger.Warn(
+                            "Truncated Open Library catalogue {0} at {1}/{2}; returning {3} entries",
+                            route,
+                            offset,
+                            size.Value,
+                            entries.Count);
                     }
 
                     return entries.Values.ToList();

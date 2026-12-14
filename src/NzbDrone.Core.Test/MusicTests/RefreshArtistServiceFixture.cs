@@ -10,8 +10,8 @@ using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.History;
 using NzbDrone.Core.ImportLists.Exclusions;
 using NzbDrone.Core.MediaFiles;
-using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Profiles.Metadata;
 using NzbDrone.Core.RootFolders;
 using NzbDrone.Core.Test.Framework;
@@ -227,8 +227,13 @@ namespace NzbDrone.Core.Test.MusicTests
             Subject.Execute(new RefreshAuthorCommand(_author.Id));
 
             Mocker.GetMock<IRefreshBookService>()
-                .Verify(x => x.RefreshBookInfo(It.Is<List<Book>>(b => b.Count == 2), _remoteBooks,
-                    It.IsAny<Author>(), true, It.IsAny<bool>(), null), Times.Once());
+                .Verify(x => x.RefreshBookInfo(
+                    It.Is<List<Book>>(b => b.Count == 2),
+                    _remoteBooks,
+                    It.IsAny<Author>(),
+                    true,
+                    It.IsAny<bool>(),
+                    null), Times.Once());
             Mocker.GetMock<IEventAggregator>()
                 .Verify(x => x.PublishEvent(It.Is<BookInfoRefreshedEvent>(e => e.Removed.Count == 0)), Times.Once());
         }

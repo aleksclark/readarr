@@ -9256,6 +9256,29 @@
             "type": "integer",
             "format": "int32"
           },
+          "editionId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "foreignEditionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "editionTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "trackNumber": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "discNumber": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "path": {
             "type": "string",
             "nullable": true
@@ -9331,6 +9354,10 @@
             "format": "int32"
           },
           "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "workTitle": {
             "type": "string",
             "nullable": true
           },

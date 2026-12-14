@@ -54,10 +54,8 @@ namespace Readarr.Api.V1.BookFiles
             {
                 return bookFile.ToResource(bookFile.Author.Value, _upgradableSpecification);
             }
-            else
-            {
-                return bookFile.ToResource();
-            }
+
+            return bookFile.ToResource();
         }
 
         protected override BookFileResource GetResourceById(int id)
@@ -104,7 +102,7 @@ namespace Readarr.Api.V1.BookFiles
             {
                 // trackfiles will come back with the author already populated
                 var bookFiles = _mediaFileService.Get(bookFileIds);
-                return bookFiles.ConvertAll(e => MapToResource(e));
+                return bookFiles.ConvertAll(f => MapToResource(f));
             }
         }
 

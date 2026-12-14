@@ -36,9 +36,12 @@ jobs:
       - name: Restore & Build
         run: dotnet build src/Readarr.sln -c Release
 
+      # Test projects share _tests/net10.0. Only one Coverlet collector may
+      # instrument and restore those assemblies at a time.
       - name: Run Tests with Coverage
         run: >
           dotnet test src/Readarr.sln
+          -m:1
           --no-build
           -c Release
           --filter "Category!=IntegrationTest&Category!=AutomationTest&Category!=ManualTest"
@@ -68,10 +71,7 @@ jobs:
 
       - name: Coverage Summary
         if: github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          recreate: true
-          path: CoverageReport/SummaryGithub.md
+        run: cat CoverageReport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check Coverage Threshold
         run: |
@@ -80,7 +80,7 @@ jobs:
             echo "⚠️ No coverage report generated — tests may have been skipped"
             exit 0
           fi
-          LINE_RATE=$(grep -oP 'line-rate="\K[^"]+' CoverageReport/Cobertura.xml | head -1)
+          LINE_RATE=$(grep -m1 -oP 'line-rate="\K[^"]+' CoverageReport/Cobertura.xml | head -1)
           COVERAGE=$(echo "$LINE_RATE * 100" | bc -l | cut -d. -f1)
           echo "Line coverage: ${COVERAGE}%"
 
