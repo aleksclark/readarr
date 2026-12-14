@@ -42,7 +42,7 @@ jobs:
             runner: windows-2022
             runtime: win-x64
           - os: macos
-            runner: macos-14
+            runner: macos-15
             runtime: osx-arm64
 
     steps:
@@ -125,7 +125,7 @@ jobs:
           - os: windows
             runner: windows-2022
           - os: macos
-            runner: macos-14
+            runner: macos-15
 
     steps:
       - uses: actions/checkout@v4
